@@ -1,0 +1,536 @@
+# SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
+#
+# SPDX-License-Identifier: CC0-1.0
+#
+# Storage cases of the layered PTES study: five network-temperature cases x
+# seven storage cases (see config.yaml). The unstratified and layered stores
+# size their booster heat pump by the lift (booster_min_lift); the battery
+# never boosts.
+# Anchors whose keys start with a dot are building blocks and are not listed in
+# run.name.
+
+.network_temperatures:
+  t110: &temps_t110
+    supply_temperature_approximation:
+      max_forward_temperature_baseyear:
+        DE: 110
+      min_forward_temperature_baseyear:
+        DE: 83
+      return_temperature_baseyear:
+        DE: 59
+  t100: &temps_t100
+    supply_temperature_approximation:
+      max_forward_temperature_baseyear:
+        DE: 100
+      min_forward_temperature_baseyear:
+        DE: 75
+      return_temperature_baseyear:
+        DE: 53
+  t90: &temps_t90
+    supply_temperature_approximation:
+      max_forward_temperature_baseyear:
+        DE: 90
+      min_forward_temperature_baseyear:
+        DE: 68
+      return_temperature_baseyear:
+        DE: 48
+  t80: &temps_t80
+    supply_temperature_approximation:
+      max_forward_temperature_baseyear:
+        DE: 80
+      min_forward_temperature_baseyear:
+        DE: 65
+      return_temperature_baseyear:
+        DE: 43
+  t70: &temps_t70
+    supply_temperature_approximation:
+      max_forward_temperature_baseyear:
+        DE: 70
+      min_forward_temperature_baseyear:
+        DE: 65
+      return_temperature_baseyear:
+        DE: 37
+
+.heat_source_sets:
+  without_ptes: &heat_sources_without_ptes
+    heat_sources:
+      urban central:
+      - air
+      - geothermal
+      - river_water
+      - sea_water
+      - electrolysis_waste
+
+.ptes_models:
+  off: &ptes_off
+    enable: false
+
+  # Deliberately temperature-blind energy-only control at the DEA 90/35 design.
+  # discharge_boosting:false is what makes it blind: it delivers 90 degC into
+  # the network even where forward T exceeds 90 degC (T110/T100) -- the naive
+  # representation the study contrasts against. temperature_dependent_capacity
+  # only scales capacity and does NOT suppress boosting; relying on it alone
+  # would make this store identical to `unstratified` (same 55 K nominal
+  # spread, e_max_pu = 1, same boost profile).
+  battery: &ptes_battery
+    enable: true
+    temperature_dependent_capacity: false
+    discharge_boosting: false
+    discharge_resistive_boosting: false
+    # The naive control charges freely from the district-heating bus (no
+    # charging bus, no paid lift to the 90 degC top).
+    top_temperature_charging: false
+    top_temperature: 90
+    bottom_temperature: 35
+    design_top_temperature: 90
+    design_bottom_temperature: 35
+    layered:
+      enable: false
+      layer_temperatures: [90]
+
+  # Sensitivity: the temperature-agnostic store booked over the layered store's
+  # 90/10 degC spread. With temperature_dependent_capacity: false the booked
+  # spread is top minus bottom, so bottom 10 degC gives 80 K per m3 with
+  # e_max_pu = 1; the design bottom follows so that the design pair equals the
+  # operating pair, as at 90/35. EUR/m3 and the m3 ceiling equal every other
+  # run and the cost per MWh falls by 55/80. The store still never boosts and
+  # charges freely from the network, so no heat pump sees the lower bottom.
+  battery_b10: &ptes_battery_b10
+    <<: *ptes_battery
+    bottom_temperature: 10
+    design_bottom_temperature: 10
+
+  # Single-store temperature-aware control operating and designed at 90/35
+  # (DEA), so e_max_pu = 1. It pays the lift to its 90 degC top on charge,
+  # which the battery gets for free. Above 90 degC (T110/T100)
+  # discharge_boosting:true also makes it lift the store outlet to the forward
+  # temperature while the battery does not.
+  unstratified: &ptes_unstratified
+    enable: true
+    temperature_dependent_capacity: true
+    discharge_boosting: true
+    discharge_resistive_boosting: false
+    # The booster supplies only the lift from 90 degC to the forward temperature.
+    booster_min_lift: true
+    top_temperature_charging: true
+    top_temperature: 90
+    bottom_temperature: 35
+    design_top_temperature: 90
+    design_bottom_temperature: 35
+    layered:
+      enable: false
+      layer_temperatures: [90]
+
+  # Sensitivity: the unstratified store booked over the layered store's 90/10
+  # degC spread. Bottom and design bottom at 10 degC give 80 K per m3 for the
+  # priced and the usable capacity alike (e_max_pu = 1), so EUR/m3 and the m3
+  # ceiling equal every other run and the cost per MWh falls by 55/80. The same
+  # key moves the booster source: its evaporator draws at the mean of return
+  # and bottom, a lower COP above 90 degC.
+  unstratified_b10: &ptes_unstratified_b10
+    <<: *ptes_unstratified
+    bottom_temperature: 10
+    design_bottom_temperature: 10
+
+  # Temperature layers are supplied per network case below. The optional
+  # charging route always targets the 90 degC top layer and shares paid central
+  # ASHP/resistive-heater capacity with ordinary district-heating supply.
+  # Charging to the top goes through the shared charging bus, fed by the free
+  # network link (exactly the share forward-temperature water can physically
+  # supply) and by the paid resistive heater and air heat pump in boost mode.
+  layered: &ptes_layered
+    enable: true
+    temperature_dependent_capacity: false
+    discharge_resistive_boosting: false
+    # A layer above the return is preheated directly; the booster only
+    # lifts the network water from the layer to the forward temperature.
+    booster_min_lift: true
+    top_temperature_charging: true
+    top_charging_booster: false
+    top_temperature: 90
+    bottom_temperature: 10
+    design_top_temperature: 90
+    design_bottom_temperature: 35
+
+  # The per-layer booster heat pumps share the invested booster capacity in
+  # every time step (their summed booster heat stays within it), instead of one
+  # split between source layers for the whole year. Solve-time constraint only;
+  # the networks are unchanged.
+  layered_sc: &ptes_layered_sc
+    <<: *ptes_layered
+    booster_shared_capacity: true
+
+# --- T110: forward max/min/return = 110/83/59 degC -------------------------
+
+NoPTES_T110_init:
+  fix_foreign_investments:
+    enable: false
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t110
+      ptes: *ptes_off
+
+NoPTES_T110:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T110_init
+    lines_only: true
+    nom_min: true
+    nom_max: true
+    unfix_virtual_components: false
+    slack: 0
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t110
+      ptes: *ptes_off
+
+battery_T110:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T110
+  sector:
+    district_heating:
+      <<: *temps_t110
+      ptes: *ptes_battery
+
+battery_b10_T110:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T110
+  sector:
+    district_heating:
+      <<: *temps_t110
+      ptes: *ptes_battery_b10
+
+unstrat_T110:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T110
+  sector:
+    district_heating:
+      <<: *temps_t110
+      ptes: *ptes_unstratified
+
+unstrat_b10_T110:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T110
+  sector:
+    district_heating:
+      <<: *temps_t110
+      ptes: *ptes_unstratified_b10
+
+layered_sc_T110:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T110
+  sector:
+    district_heating:
+      <<: *temps_t110
+      ptes:
+        <<: *ptes_layered_sc
+        layered:
+          enable: true
+          layer_temperatures: [90, 83, 59, 34, 10]
+
+# --- T100: forward max/min/return = 100/75/53 degC -------------------------
+
+NoPTES_T100_init:
+  fix_foreign_investments:
+    enable: false
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t100
+      ptes: *ptes_off
+
+NoPTES_T100:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T100_init
+    lines_only: true
+    nom_min: true
+    nom_max: true
+    unfix_virtual_components: false
+    slack: 0
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t100
+      ptes: *ptes_off
+
+battery_T100:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T100
+  sector:
+    district_heating:
+      <<: *temps_t100
+      ptes: *ptes_battery
+
+battery_b10_T100:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T100
+  sector:
+    district_heating:
+      <<: *temps_t100
+      ptes: *ptes_battery_b10
+
+unstrat_T100:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T100
+  sector:
+    district_heating:
+      <<: *temps_t100
+      ptes: *ptes_unstratified
+
+unstrat_b10_T100:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T100
+  sector:
+    district_heating:
+      <<: *temps_t100
+      ptes: *ptes_unstratified_b10
+
+layered_sc_T100:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T100
+  sector:
+    district_heating:
+      <<: *temps_t100
+      ptes:
+        <<: *ptes_layered_sc
+        layered:
+          enable: true
+          layer_temperatures: [90, 75, 53, 32, 10]
+
+# --- T90: forward max/min/return = 90/68/48 degC ---------------------------
+
+NoPTES_T90_init:
+  fix_foreign_investments:
+    enable: false
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t90
+      ptes: *ptes_off
+
+NoPTES_T90:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T90_init
+    lines_only: true
+    nom_min: true
+    nom_max: true
+    unfix_virtual_components: false
+    slack: 0
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t90
+      ptes: *ptes_off
+
+battery_T90:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T90
+  sector:
+    district_heating:
+      <<: *temps_t90
+      ptes: *ptes_battery
+
+battery_b10_T90:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T90
+  sector:
+    district_heating:
+      <<: *temps_t90
+      ptes: *ptes_battery_b10
+
+unstrat_T90:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T90
+  sector:
+    district_heating:
+      <<: *temps_t90
+      ptes: *ptes_unstratified
+
+unstrat_b10_T90:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T90
+  sector:
+    district_heating:
+      <<: *temps_t90
+      ptes: *ptes_unstratified_b10
+
+layered_sc_T90:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T90
+  sector:
+    district_heating:
+      <<: *temps_t90
+      ptes:
+        <<: *ptes_layered_sc
+        layered:
+          enable: true
+          layer_temperatures: [90, 68, 48, 29, 10]
+
+# --- T80: forward max/min/return = 80/65/43 degC ---------------------------
+
+NoPTES_T80_init:
+  fix_foreign_investments:
+    enable: false
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t80
+      ptes: *ptes_off
+
+NoPTES_T80:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T80_init
+    lines_only: true
+    nom_min: true
+    nom_max: true
+    unfix_virtual_components: false
+    slack: 0
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t80
+      ptes: *ptes_off
+
+battery_T80:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T80
+  sector:
+    district_heating:
+      <<: *temps_t80
+      ptes: *ptes_battery
+
+battery_b10_T80:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T80
+  sector:
+    district_heating:
+      <<: *temps_t80
+      ptes: *ptes_battery_b10
+
+unstrat_T80:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T80
+  sector:
+    district_heating:
+      <<: *temps_t80
+      ptes: *ptes_unstratified
+
+unstrat_b10_T80:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T80
+  sector:
+    district_heating:
+      <<: *temps_t80
+      ptes: *ptes_unstratified_b10
+
+layered_sc_T80:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T80
+  sector:
+    district_heating:
+      <<: *temps_t80
+      ptes:
+        <<: *ptes_layered_sc
+        layered:
+          enable: true
+          layer_temperatures: [90, 65, 43, 26, 10]
+
+# --- T70: forward max/min/return = 70/65/37 degC ---------------------------
+
+NoPTES_T70_init:
+  fix_foreign_investments:
+    enable: false
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t70
+      ptes: *ptes_off
+
+NoPTES_T70:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T70_init
+    lines_only: true
+    nom_min: true
+    nom_max: true
+    unfix_virtual_components: false
+    slack: 0
+  sector:
+    <<: *heat_sources_without_ptes
+    district_heating:
+      <<: *temps_t70
+      ptes: *ptes_off
+
+battery_T70:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T70
+  sector:
+    district_heating:
+      <<: *temps_t70
+      ptes: *ptes_battery
+
+battery_b10_T70:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T70
+  sector:
+    district_heating:
+      <<: *temps_t70
+      ptes: *ptes_battery_b10
+
+unstrat_T70:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T70
+  sector:
+    district_heating:
+      <<: *temps_t70
+      ptes: *ptes_unstratified
+
+unstrat_b10_T70:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T70
+  sector:
+    district_heating:
+      <<: *temps_t70
+      ptes: *ptes_unstratified_b10
+
+layered_sc_T70:
+  fix_foreign_investments:
+    enable: true
+    reference_scenario: NoPTES_T70
+  sector:
+    district_heating:
+      <<: *temps_t70
+      ptes:
+        <<: *ptes_layered_sc
+        layered:
+          enable: true
+          layer_temperatures: [90, 65, 37, 24, 10]

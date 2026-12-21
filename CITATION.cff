@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the article given under preferred-citation."
+title: "Code for: A linear model of stratified pit thermal energy storage for large-scale energy system optimisation"
+type: software
+license: MIT
+repository-code: "https://github.com/cpschau/layered-ptes"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25387136
+    description: "Dataset: solved networks of the national study"
+authors:
+  - family-names: Schauß
+    given-names: Caspar
+  - family-names: Schledorn
+    given-names: Amos
+  - family-names: Köppchen
+    given-names: Bennet
+  - family-names: Brown
+    given-names: Tom
+preferred-citation:
+  type: unpublished
+  title: "A linear model of stratified pit thermal energy storage for large-scale energy system optimisation"
+  authors:
+    - family-names: Schauß
+      given-names: Caspar
+    - family-names: Schledorn
+      given-names: Amos
+    - family-names: Köppchen
+      given-names: Bennet
+    - family-names: Brown
+      given-names: Tom
+  year: 2026

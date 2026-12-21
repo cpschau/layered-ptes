@@ -1,0 +1,72 @@
+# Changelog
+- Layered PTES booster capacity shared per time step (`sector.district_heating.ptes.booster_shared_capacity`, default `false`): the per-layer booster heat pumps of a pit share the invested capacity of its costed `urban central ptes heat pump` link in every snapshot (`layered_ptes_heat_pump_dispatch`), and each per-layer booster may use all of it (`layered_ptes_heat_pump_route_capacity`). With `false`, the sum of the per-layer capacities is bounded by the invested capacity (`layered_ptes_heat_pump_capacity`). Report the booster capacity from the costed link only.
+- Geothermal potential with source cooling sized by the lift (`sector.district_heating.heat_source_cooling_by_lift`, default `false`, requires `heat_source_boosting_by_lift`): in preheating hours (T_return < T_source <= T_forward) `build_geothermal_heat_potential` scales the Manz et al. (2024) potential by (T_source - T_return + min(heat_source_cooling, E)) / 15 K, with E = (T_forward - T_source)(1 - 1/COP) and the geothermal heat-pump COP from `cop_profiles`, so the potential meets direct use at T_source = T_forward. PtX waste heat is not rescaled.
+- Heat-pump share of district-heating heat sources sized by the lift (`sector.district_heating.heat_source_boosting_by_lift`, default `false`): for an urban-central source between return and forward temperature, `build_heat_source_profiles` writes the boosting share b = E / (T_source - T_return + E) with E = (T_forward - T_source)(1 - 1/COP), so the heat pump delivers the share (T_forward - T_source) / (T_forward - T_return) of the district heat. Applies to geothermal and PtX waste heat; PTES keeps its own routing. With `false`, b = dT_cool / (T_source - T_return + dT_cool). A heat pump with COP < 1 in an hour where the source preheats fails the build.
+- PTES booster sized by the lift (`sector.district_heating.ptes.booster_min_lift`, default `false`). Layered store: a layer above the return layer is preheated by the direct heat exchanger; `build_ptes_operations` writes `booster_volume_fraction`, the share phi = q_c (COP - 1) / (COP E_hp) of each discharged cubic metre that the evaporator cools, with q_c = rho c_p (T_forward - T_layer), and `add_ptes` sends 1 - phi back to the return layer. phi > 1 fails the build on the nodes of `subnodes.countries`; elsewhere those steps keep the full-flow rule with a warning. Simple store: the direct share of the store debit is phi = 1 / (1 + alpha (COP - 1) / COP) with alpha = (T_forward - T_top) / (T_top - T_return), so the booster supplies the lift share (T_forward - T_top) / (T_forward - T_return) of the delivered heat. Requires `discharge_boosting: true` and `discharge_resistive_boosting: false`.
+- PTES potentials, country borders: `build_ptes_potentials` clips each district-heating area only with the regions of its own country (`country` column). A piece in a foreign region or outside every region goes to the nearest own-country region; district-heating areas of countries outside the model drop out.
+- PTES potentials, minimum site size: a connected patch of eligible land counts towards the PTES volume ceiling only if it holds the ground plot of one reference pit, `min_area * land_take_factor` of `sector.district_heating.ptes.potential_limit`. A patch is a 4-connected component of eligible pixels at `excluder_resolution` within one district-heating-area polygon clipped to its region and one 100 km processing tile.
+- PTES potentials, groundwater screen: `sector.district_heating.ptes.potential_limit.groundwater_criterion` (default `surface`) and `pit_excavation_depth_m` (11.3 m). `pit_bottom` keeps eligible land only where the water table lies more than 13 m below the excavated pit bottom; Sifnaios et al. 2023 (Applied Thermal Engineering 235, 121382, doi:10.1016/j.applthermaleng.2023.121382) found the heat losses unaffected beyond that depth. 11.3 m is the deepest dug point of the Hoje Taastrup tender design (PlanEnergi 2023), the reference unit of `unit_volume_m3`. With `groundwater_depth: true` the output also carries `ptes_volume_m3_no_screen`, `ptes_volume_m3_surface` and `ptes_volume_m3_pit_bottom`; consumers read `ptes_volume_m3` only.
+- PTES potentials, land take: `sector.district_heating.ptes.potential_limit.land_take_factor` (default `2.0`) divides the lid density (`unit_volume_m3 / min_area`) when eligible land is converted to storage volume, because the ground plot of a pit (embankment outer edge plus site works, DEA 0011 ch.140 Table 2) is about twice its water surface.
+- Paid PTES charging to the top temperature (`sector.district_heating.ptes.top_temperature_charging`, default `false`): each district-heating node with a pit gets one high-temperature charging bus, and the pit is filled to its top temperature only from that bus. Three routes feed it: the paid central resistive heater, the paid central air heat pump in boost mode (a lift from the forward temperature to the pit top), and a free link `<node> urban central water pits network base` for network heat at the forward temperature. The free link carries exactly the share of the charge the forward temperature can supply, `p_free = sum_c g_c * p_c` with `g_s = clip(min(T_fwd, T_top) - T_s, 0) / (T_top - T_s)` over the chargers on the bus (`add_ptes_top_charging_network_base_constraint`); the layered store reads each charger's source-layer temperature as `T_s`, the simple store the network return. The hottest layer temperature must equal `top_temperature`, perfect foresight is rejected, and `top_charging_booster` must stay `false`.
+- Shadow price of storage potentials: single-horizon solves write the static column `e_nom_max_shadow_price` on `n.stores` before export, the system cost saved per year by one more MWh of allowed Store capacity, in EUR per MWh of Store capacity per year (0 where the ceiling does not bind, NaN for Stores without a finite extendable `e_nom_max`; multiply by `nominal_m3_to_mwh` for EUR per m3 of pit volume per year). PyPSA keeps scalar duals of global constraints only. A PTES ceiling is imposed by two rows, `Store-ext-e_nom-upper` and the shared-potential row `tes_potential_ptes` (`sum_v e_nom_v / e_nom_max_v <= rhs` per bus), so both duals are summed per MWh: `-(mu_upper + mu_potential / e_nom_max)`. Perfect-foresight models get NaN, rolling-horizon solves no column.
+- TTES scope: `sector.ttes_district_heating` (default `true`) gates tank thermal storage in district heating, mirroring `ttes_individual_heating` for the decentral side; `false` with `ttes: true` keeps individual-heating tanks only, so PTES is the only district-heating thermal storage.
+- Geothermal and surface-water heat potentials: `sector.district_heating.restrict_geothermal_potential_to_dh_areas` (default `false`) assigns each LAU's Manz et al. (2024) geothermal supply wholly to the buffered district-heating area it overlaps most, and every area to the region containing its representative point, instead of a binary LAU-region intersection. `sector.district_heating.limit_potential_by_demand` (default `false`, implies the area allocation) caps each district-heating area's geothermal, river-water and lake-water potential by its annual generated heat `Dem_GWh * (1 + district_heating_loss)`; for sea water it caps the sea heat-pump `p_nom_max` at the coastal district-heating share of the node's peak district-heating load (`sea_water_coastal_demand_share_*.csv`), so one coastal access point cannot supply an entire inland region.
+- PTES standing loss: `sector.district_heating.ptes.standing_loss_per_hour` (fraction per hour; `null` uses the cost database `standing_losses` / 100) and `standing_loss_reference_temperature` (degC). With a reference T_ref the layered interlayer loss flux of layer l is weighted by `max(T_l - T_ref, 0) / (T_l - T_coldest)`, so the rate applies to the energy above T_ref (DEA catalogue: 7.58e-5 per hour above 34 degC). The simple store loses `standing_loss_per_hour` on its entire booked energy. A reference at or above the hottest layer fails at build time.
+- Simple PTES: `sector.district_heating.ptes.discharge_boosting` (default `true`); `false` removes the booster heat pump and the boost channel, so the store delivers its top temperature whatever the forward temperature (temperature-blind store). This is the only switch that suppresses boosting; `temperature_dependent_capacity` scales capacity only. Requires a constant `top_temperature` and `discharge_resistive_boosting: false`.
+- Layered PTES: the aggregate throughput limit is volumetric (charger m3/h via the static charger efficiency plus discharger m3/h against `E_nom / (R * nominal_m3_to_mwh)` per vintage), a stylised diffuser rating.
+- Switched to new secant based transmission losses from pypsa 1.1
+- Switched to weather year 2013
+- in 2030 use UBA data for industry and mobility
+- start myopic optimization in 2025
+- remove national CO2 sequestration limit for DE, because it was causing strange E-Fuel exports
+- enable H2 gas turbines in all countries
+- force H2 retrofit (for DE) only in 2045, instead of in 2035
+- split existing solar 50:50 between rooftop and utility (previously 0:100)
+- increase decentral discount rates to account for mix of residential and commercial sector
+- use ISE cost data for solar (DC costs instead of AC)
+- Minor fix for cluster weights
+- added 2 delay years to the offshore NEP, s.t. capacity in 2030 is ~20GW
+- improved script name `modify_industry_demand` -> `modify_industry_production`
+- excluded international shipping from DE-specific CO2 emisisons
+- improved land transport shares, and some RES constraints
+- disabled ptes before 2035
+- add function to limit cross border electricity flows, to comply with the 0.7 security margin and the 0.7 EU trade capacity goals
+- Added an option to source industry energy demand from UBA MWMS (Projektionsbericht 2025) for the years 2025-2035
+- renamed some scripts
+- Upstream: PyPSA-Eur adopted a new functionality for overwriting costs. PyPSA-DE follows this convention now. As a consequence, the `costs:horizon:optimist/mean/pessimist` is no longer available. `Mean` will be provided exclusively from now on. Also, the costs assumptions for onwind turbines changed sligthly. Furthermore, "costs:NEP_year:2021/2023" is no longer available, instead one of the  custom_cost files for these NEP years provided in the `data/pypsa-de` folder has to be specified.
+- The `ariadne-data` folder has been moved and renamed to `data/pypsa-de` to conform with the syntax of `scripts/pypsa-de`
+- Bugfix: Enforce stricter power import limit to avoid that import from one country compensate from exports to another
+- Added the IIASA database to the repository and disabled re-downloading it by default.
+- Simplified IIASA database download, rename `iiasa_database` config section to `pypsa-de`
+- Updated technology-data to v0.13.4
+- Bugfix: Enforce stricter H2 derivative import limit to avoid that exports of one type of derivative compensate for imports of another
+- Added an option to source mobility demand from UBA MWMS (Projektionsbericht 2025) for the years 2025-2035
+- Renamed functions and script for exogenous mobility demand
+- Improved the transport demand data, added an option to source 2020 and 2025 data from AGEB instead of Aladin
+- Added a helper function to change the weather_year to build_scenario
+- Longer lifetime (40 years) is only applied to existing gas CHPs, not new ones. Added a new config entry `existing_capacities:fill_value_gas_chp_lifetime`
+- Bugfix: gas CHPs are extendable again
+- Simplified scenarion definition and made `Mix` the default scenario
+- 0.3: workflow is all public now, no longer requires credentials to internal data
+- Allowing myopic optimization until 2050
+- CHP plants located in onshore regions without district heating are represented as EOP plants
+- updating technology cost data to v0.11.0
+- add option for Offhsore NEP to delay projects by x years (CurPol and KN2045minus_WorstCase are delayed by one year)
+- Force onwind south by increasing minimum capacity and decreasing capacity per sqkm
+- Adjusting aviation demand (from Aladin) and emission accounting (only domestic aviation for national target)
+- Increase HVC_environment_sequestration_fraction from 0.1 to 0.6
+- Disallow HVC to air in DE
+- Restricting the maximum capacity of CurrentPolicies and minus scenarios to the 'uba Projektionsbericht'
+- Restricting Fischer Tropsch capacity addition with config[solving][limit_DE_FT_cap]
+- Except for Current Policies force a minimum of 5 GW of electrolysis capacity in Germany
+- limit the import/export limit to/from Germany
+- adjusting capacity factor of solar to match historic data
+- Rely on DEA investment costs for electrolysis
+- updated the Kernnetz to use latest data and operate it more flexible
+- added Italy with 3 additional nodes
+- adapted spatial distribution of district heating demand in Germany according to data from eGo^N project
+- add retrofit of gas turbines to H2, and H2 turbines
+- unravel gas bus and turn off gas network
+- fix the hydrogen import boundary condition
+- add primary oil bus and account for refinery emissions
+- added Changelog file

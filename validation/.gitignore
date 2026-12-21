@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+results/
+data/external/
+data/task39_participants/
+data/cutouts/
+data/C3b/

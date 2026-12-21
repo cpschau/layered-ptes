@@ -1,0 +1,142 @@
+# Dronninglund district heating, June to December 2014.
+# The measured temperature profile sets the initial state. The measured
+# energy content at the last snapshot sets the terminal constraint.
+node: "Dronninglund"
+heat_system: "urban central"
+year: 2014
+investment_mode: false          # fixed real capacities; dispatch only
+
+snapshots:
+  start: "2014-06-10"
+  end: "2014-12-31 22:00"
+
+include:
+  solar_thermal: true           # 37 573 m2 collector field
+  ptes_resistive_charger: false
+  oil_boiler: true              # bio-oil backup alongside gas ("Naturgas og bioolie")
+
+profiles:
+  ambient:
+    source: file
+    file: data/ambient_dronninglund_2014.csv      # measured temp_dry, 2014
+
+  load:
+    source: hdd                 # heating-degree-day demand (Sornaes 2018)
+    hdd:
+      annual_GWh: 36.0          # yearly DH demand incl. grid loss
+      space_heating_frac: 0.6   # 60 % space heating (HDD-distributed)
+      ref_T: 15.0               # HDD reference temperature
+      no_space_heating_months: [6, 7, 8]   # no space heating Jun/Jul/Aug
+
+  elec_price:
+    source: synthetic           # constant, realistic price
+    # Electricity of a district-heating heat pump in Denmark, 2014: average wholesale
+    # price 31.4 EUR/MWh (Danish Energy Regulatory Authority, 2015 National Report) plus
+    # 84.3 ore/kWh = 113 EUR/MWh of tariffs and taxes in Q4 2014 (grid and system 6.9,
+    # distribution 13.2, PSO 23.0, electricity tax on heat 41.2; Gron Energi, analysis
+    # of 16 December 2014, Table 1; 7.45 DKK/EUR).
+    base_EUR_MWh: 145.0
+    seasonal_amplitude_EUR_MWh: 0.0
+    daily_amplitude_EUR_MWh: 0.0
+    peak_day: 20
+    peak_hour: 12
+
+  solar_thermal:
+    source: file
+    file: data/solar_thermal_dronninglund_2014.csv   # atlite 35-deg in-plane irradiance
+    c0: 0.8
+    c1: 3.0
+    sink_temperature_C: null    # null -> top PTES-layer temperature
+    # Operating rule "store only when needed": storing and curtailing the solar heat the
+    # network does not take cost the same, so the June-August operation is otherwise
+    # undetermined. A cost of 5e-4 EUR/MWh on solar heat charged into the pit selects the
+    # equal-cost operation that stores the least of it. 5e-4 EUR/MWh lies below the
+    # marginal cost of the network chargers (0.001 EUR/MWh).
+    use_reward_EUR_MWh: 0.0
+    charge_cost_EUR_MWh: 5.0e-4
+
+dh:
+  max_forward_T: 80.0           # Sornaes T_f-DH = 80 (constant)
+  min_forward_T: 80.0
+  return_T: 45.0                # Sornaes T_b-n = 45
+  lower_threshold_ambient: 0.0
+  upper_threshold_ambient: 10.0
+  rolling_window_hours: 72
+
+hp_cop:
+  refrigerant: ammonia
+  delta_t_pinch_point: 5.0
+  isentropic_compressor_efficiency: 0.8
+  heat_loss: 0.0
+  min_delta_t_lift: 10.0
+  heat_source_cooling: 6.0
+
+ptes:
+  # Five layers by the layer rule of the paper: measured top 86, network
+  # return 45 and HP-cooled bottom 10 are nodes, the two intermediate nodes sit at the
+  # midpoints (65.5 -> 66, 27.5 -> 28, round half to even).
+  layer_temperatures: [86.0, 66.0, 45.0, 28.0, 10.0]
+  charging_model: recharge
+  sub_return_recharge: true
+  design_top_temperature: 86.0
+  design_bottom_temperature: 10.0
+  design_standing_losses: 0.0
+  interlayer_heat_transfer_coefficient: 0.001
+  energy_to_power_ratio_h: 150.0  # Danish Energy Agency, technology-data v0.14.0, 2020
+  # Catalogue loss law (paper, Section 2 and Appendix B): rate on the energy above
+  # T_ref, both constants from the DEA catalogue decay points.
+  standing_loss_per_hour: 7.58e-5
+  standing_loss_reference_temperature: 34.0
+  charger_marginal_cost: 0.001            # break degenerate circular charge/discharge flows
+  # The share sent through the evaporator depends on the temperature lift.
+  booster_min_lift: true
+  # The per-layer boosters share the 2.1 MW in every step, as in the national runs.
+  booster_shared_capacity: true
+  # The 2.1 MW is the cooling capacity of the plant's 5.2 MW absorption heat pump
+  # (COP 1.67, Sifnaios et al. 2023, Solar Energy 251, p. 69): it bounds the heat the
+  # electric booster draws from the pit, so the booster delivers up to
+  # 2.1 COP / (COP - 1) MW.
+  booster_source_capacity: true
+
+gas_price_EUR_MWh: 60.0
+# Single backup (bio-oil) boiler. Heat from bio-oil costs 62 EUR/MWh at a boiler
+# efficiency of 92-94 % (SUNSTORE 3 final report, sec. 4.2.2 and Table 2), i.e. about
+# 58 EUR/MWh of fuel. Prices are set from these sources, not fitted to the measurement.
+oil_price_EUR_MWh: 58.0
+oil_boiler_efficiency: 0.93
+co2_price_EUR_per_t: 0.0
+co2_intensity_t_per_MWh:
+  gas: 0.2
+  oil: 0.0
+
+capex:
+  heat_pump_EUR_per_MW: 600000.0
+  resistive_heater_EUR_per_MW: 80000.0
+  gas_boiler_EUR_per_MW: 70000.0
+  oil_boiler_EUR_per_MW: 70000.0
+  ptes_storage_EUR_per_m3: 20.0
+  ptes_hp_EUR_per_MW: 200000.0
+  solar_thermal_EUR_per_MW: 187012.0
+
+fixed_capacities:
+  air_hp_MW: 0.0                 # no separate air HP (the 2.1 MW HP is the PTES booster)
+  resistive_heater_MW: 0.0
+  # Single backup boiler (the real plant's gas CHP engines + bio-oil boiler are lumped
+  # into one bio-oil boiler). Sized for
+  # feasibility (winter peak demand ~8 MW), not fitted.
+  gas_boiler_MW: 0.0             # disabled -> single oil boiler is the only backup
+  oil_boiler_MW: 12.0            # the sole backup boiler
+  ptes_e_nom_m3: 60000.0         # 60 000 m3 pit
+  ptes_hp_MW: 2.1                # booster HP = the storage-extraction HP (cooling capacity)
+  ptes_charger_MW: 60.0
+  ptes_discharger_MW: 60.0
+  solar_thermal_MW: 37.573       # 37 573 m2 (1 MW == 1000 m2)
+  ptes_resistive_heater_MW: 0.0
+
+solver:
+  name: gurobi
+  options:
+    method: 2
+    crossover: 1          # clean vertex dispatch (avoids circular charge/discharge flows)
+    BarConvTol: 1.0e-6
+    BarHomogeneous: 1

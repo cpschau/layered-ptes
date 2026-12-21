@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "layered-ptes"
+version = "0.1.0"
+description = "Single-node district-heating model with stratified pit thermal energy storage"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [
+    { name = "Caspar Schauß" },
+    { name = "Amos Schledorn" },
+    { name = "Bennet Köppchen" },
+    { name = "Tom Brown" },
+]
+dependencies = [
+    "pypsa>=1.0",
+    "numpy>=1.26",
+    "pandas>=2.3",
+    "scipy",
+    "xarray",
+    "pyyaml",
+    "matplotlib>=3.10",
+    "highspy",
+    "openpyxl",
+]
+
+[project.optional-dependencies]
+solve = ["gurobipy"]
+weather = ["atlite"]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100

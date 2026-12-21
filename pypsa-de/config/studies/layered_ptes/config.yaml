@@ -1,0 +1,230 @@
+# SPDX-FileCopyrightText: Contributors to PyPSA-Eur <https://github.com/pypsa/pypsa-eur>
+#
+# SPDX-License-Identifier: CC0-1.0
+#
+# Layered pit thermal energy storage (PTES) study at 3-hour resolution.
+#
+# Five district-heating temperature cases (T110 to T70, named after the
+# maximum forward temperature in degC) are combined with seven storage cases,
+# defined in scenarios.manual.yaml:
+#   NoPTES_init, NoPTES   no pit storage; NoPTES fixes the foreign line
+#                         investments of NoPTES_init, and every storage run
+#                         fixes all foreign investments of NoPTES of its
+#                         temperature case
+#   battery               temperature-blind energy store booked over 90/35 degC
+#   battery_b10           the same store booked over 90/10 degC
+#   unstrat               unstratified store booked over 90/35 degC
+#   unstrat_b10           the same store booked over 90/10 degC
+#   layered_sc            layered store whose per-layer booster heat pumps share
+#                         the invested booster capacity in every time step
+#
+# The heat-pump share of geothermal and electrolysis waste heat between return
+# and forward temperature is sized by the lift, and the geothermal potential
+# counts the source cooling that split needs (heat_source_boosting_by_lift and
+# heat_source_cooling_by_lift below). The PTES booster heat pump is sized by
+# the lift as well (booster_min_lift in scenarios.manual.yaml).
+#
+# Charging a pit to its 90 degC top is paid in the unstratified and layered
+# stores: the charging bus is fed by a free link for network heat, which
+# carries exactly the share forward-temperature water can physically supply,
+# and by the paid resistive heater and the paid air heat pump in boost mode. The
+# boost heat pump starts its lift at the forward temperature rather than at the
+# return: the glide is shorter but the mean condenser temperature higher, so
+# its COP is lower than for a lift from the return; what falls is the
+# electricity per MWh stored, not the COP.
+
+run:
+  prefix: layered_ptes
+  name:
+  - NoPTES_T110_init
+  - NoPTES_T110
+  - battery_T110
+  - unstrat_T110
+  - NoPTES_T100_init
+  - NoPTES_T100
+  - battery_T100
+  - unstrat_T100
+  - NoPTES_T90_init
+  - NoPTES_T90
+  - battery_T90
+  - unstrat_T90
+  - NoPTES_T80_init
+  - NoPTES_T80
+  - battery_T80
+  - unstrat_T80
+  - NoPTES_T70_init
+  - NoPTES_T70
+  - battery_T70
+  - unstrat_T70
+  - unstrat_b10_T110
+  - unstrat_b10_T100
+  - unstrat_b10_T90
+  - unstrat_b10_T80
+  - unstrat_b10_T70
+  - layered_sc_T110
+  - layered_sc_T100
+  - layered_sc_T90
+  - layered_sc_T80
+  - layered_sc_T70
+  - battery_b10_T110
+  - battery_b10_T100
+  - battery_b10_T90
+  - battery_b10_T80
+  - battery_b10_T70
+  scenarios:
+    enable: true
+    manual_file: config/studies/layered_ptes/scenarios.manual.yaml
+    file: config/studies/layered_ptes/scenarios.automated.yaml
+  shared_resources:
+    policy: base
+    exclude:
+    - existing_heating.csv
+    - costs
+    - retrieve_cost
+    - industry_sector_ratios
+    - build_industry_sector_ratios
+    - modify_existing_heating
+
+foresight: myopic
+
+scenario:
+  ll:
+  - vopt
+  clusters:
+  - 29
+  opts:
+  - ''
+  sector_opts:
+  - none
+  planning_horizons:
+  - 2045
+
+# Scenario overrides form one independent foreign-investment reference chain
+# for every temperature case.
+fix_foreign_investments:
+  enable: false
+  reference_scenario: NoPTES_T110
+  nom_min: true
+  nom_max: true
+  lines_only: false
+  unfix_virtual_components: true
+  slack: 0
+
+clustering:
+  focus_weights:
+    'DE': 0.344827
+    'AT': 0.034482
+    'BE': 0.034482
+    'CH': 0.034482
+    'CZ': 0.034482
+    'DK': 0.068965
+    'FR': 0.068965
+    'GB': 0.068965
+    'LU': 0.034482
+    'NL': 0.034482
+    'NO': 0.034482
+    'PL': 0.034482
+    'SE': 0.034482
+    'ES': 0.068965
+    'IT': 0.068965
+  temporal:
+    resolution_sector: 3H
+
+co2_budget:
+  2045: 0.00
+
+costs:
+  # The NEP cost file that config.de.yaml selects, plus a water-pit row for the
+  # 90/10 degC cost-entry design.
+  custom_cost_fn: data/pypsa-de/custom_costs_layered_ptes.csv
+  # PTES storage: 538 EUR/MWh overnight at the 90/10 cost-entry design spread
+  # (Bottom storage temperature 10 C in the file above, so dt_database = 80 K)
+  # => 50 EUR/m3 overnight. The model rescales capital_cost
+  # by dt_database/dt_eff, so all PTES variants (battery, unstratified, layered)
+  # realise the same 50 EUR/m3.
+  overwrites:
+    investment:
+      central water pit storage: 538.0
+
+wasserstoff_kernnetz:
+  enable: false
+
+sector:
+  ttes: true
+  ttes_individual_heating: true
+  # No tank thermal storage in district heating -- layered/simple PTES is
+  # the only DH TES option. Individual-heating (decentral) tanks stay enabled
+  # via ttes + ttes_individual_heating above.
+  ttes_district_heating: false
+  heat_sources:
+    urban central:
+    - air
+    - ptes
+    - geothermal
+    - river_water
+    - sea_water
+    - electrolysis_waste
+  district_heating:
+    # Confine geothermal supply to district-heating areas and cap geothermal,
+    # river and sea heat by the grossed-up district-heating demand.
+    restrict_geothermal_potential_to_dh_areas: true
+    limit_potential_by_demand: true
+    # 180 TWh is the total district-heating load, i.e. building demand plus the
+    # 15.76 TWh static low-temperature industry heat. Building load is linear
+    # in the potential, total(p) = 213.85 * p / 0.5 + 15.76, so 180 TWh needs
+    # 0.384.
+    potential:
+      DE: 0.384
+      default: 0.384
+    progress:
+      2045: 1.0
+    subnodes:
+      enable: true
+      # demand_share takes precedence over n_subnodes.
+      n_subnodes: 200
+      demand_share: 0.8
+      countries: [DE]
+      demand_column: Dem_GWh
+      label_column: Label
+      demand_allocation: base_region_capped
+      census_areas:
+        enable: false
+    ignore_missing_geothermal_data: true
+    heat_pump_cooling_iterative: false
+    # Heat-pump share and geothermal source cooling sized by the lift.
+    heat_source_boosting_by_lift: true
+    heat_source_cooling_by_lift: true
+    supply_temperature_approximation:
+      # The scenario values are the 2045 study temperatures, not base-year
+      # values to be reduced again.
+      relative_annual_temperature_reduction: 0.0
+    ptes:
+      enable: true
+      dynamic_capacity: false
+      discharge_resistive_boosting: false
+      temperature_dependent_capacity: false
+      top_temperature: 90
+      bottom_temperature: 10
+      design_top_temperature: 90
+      design_bottom_temperature: 35
+      # DEA catalogue standing-loss law, one rate for every storage case.
+      standing_loss_per_hour: 7.58e-5
+      standing_loss_reference_temperature: 34.0
+      potential_limit:
+        enable: true
+        explicit_subnodes: true
+        remaining_regions: true
+        osm_landcover_codes: [21, 23, 32, 33]
+        excluder_resolution: 10
+        min_area: 10000  # m2 footprint of one DEA reference PTES unit
+        unit_volume_m3: 70000  # m3 volume of one DEA reference PTES unit (Hoje Taastrup class)
+        land_take_factor: 2.0  # ground plot / lid area, DEA 0011 ch.140 Table 2
+        natura: true
+        # No groundwater-depth screen; groundwater_depth: true (with
+        # max_groundwater_depth: -10, Fan et al. 2013) would exclude land with
+        # a shallow water table.
+        groundwater_depth: false
+
+solving:
+  mem_mb: 200000  # memory per solve
+  runtime: 12h  # wall-time limit per solve
