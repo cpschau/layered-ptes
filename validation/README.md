@@ -1,7 +1,7 @@
 # Validation of the layered pit thermal energy storage model
 
-This directory contains the two validation cases in Section 3 and
-Appendices B to D of [the article](../README.md).
+This directory contains the two validation cases in Section 3 of
+[the article](../README.md) and Sections S2 to S4 of its supplementary material.
 
 - **Task 39** compares the layered model with ten detailed models of pit
   thermal energy storage (PTES). The simulation follows the prescribed
@@ -66,23 +66,23 @@ Copernicus Climate Data Store in `~/.cdsapirc`.
 
 ## Reproducing the results
 
-The first four commands write to `results/round_robin/`. Figure B.1
+The first four commands write to `results/round_robin/`. Figure S2
 uses both datasets. The Dronninglund optimisation writes to
 `results/dronninglund/`.
 
 | Article | Command | Output |
 |---|---|---|
 | Figure 2 | `python scripts/plot_task39_figure.py` | `task39.png` |
-| Table C.1 | `python scripts/task39_metrics.py` | `task39_metrics.csv` |
-| Table C.2 and Figure C.1 | `python scripts/plot_round_robin_layers.py` | `layer_counts.csv`, `outlet.png` |
-| Figure B.1 and Appendix B | `python scripts/plot_loss_law.py` | `loss_law.png`, `measured_loss.json` and the Task 39 idle losses on screen |
-| Table 1 and Figures 3 and D.2 | `python scripts/run_dronninglund.py` | `metrics.json`, `thermocline.png`, `monthly_profiles.png` |
+| Table S1 | `python scripts/task39_metrics.py` | `task39_metrics.csv` |
+| Table S2 and Figure S3 | `python scripts/plot_round_robin_layers.py` | `layer_counts.csv`, `outlet.png` |
+| Figure S2 and Section S2 | `python scripts/plot_loss_law.py` | `loss_law.png`, `measured_loss.json` and the Task 39 idle losses on screen |
+| Table 1 and Figures 3 and S5 | `python scripts/run_dronninglund.py` | `metrics.json`, `thermocline.png`, `monthly_profiles.png` |
 
-For Table C.2, divide the energy and temperature errors in `layer_counts.csv`
+For Table S2, divide the energy and temperature errors in `layer_counts.csv`
 by the usable capacity (9,126 MWh) and the temperature spread (60 K),
 respectively, to obtain relative errors.
 
-The two Dronninglund loss estimates in Figure B.1 use the change in stored
+The two Dronninglund loss estimates in Figure S2 use the change in stored
 energy and the net metered heat input. One uses cumulative plant meters
 and temperature-dependent water properties from
 [NISTIR 5078, Table 1](https://www.nist.gov/system/files/documents/srd/NISTIR5078-Tab1.pdf).

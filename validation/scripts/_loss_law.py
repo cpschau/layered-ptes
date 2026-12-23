@@ -1,4 +1,4 @@
-"""Catalogue loss law for Task 39 and Dronninglund (Appendix B)."""
+"""Catalogue loss law for Task 39 and Dronninglund (Section S2)."""
 
 import numpy as np
 

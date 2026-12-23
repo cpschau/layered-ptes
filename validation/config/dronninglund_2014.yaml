@@ -83,7 +83,7 @@ ptes:
   design_standing_losses: 0.0
   interlayer_heat_transfer_coefficient: 0.001
   energy_to_power_ratio_h: 150.0  # Danish Energy Agency, technology-data v0.14.0, 2020
-  # Catalogue loss law (paper, Section 2 and Appendix B): rate on the energy above
+  # Catalogue loss law (paper, Sections 2 and S2): rate on the energy above
   # T_ref, both constants from the DEA catalogue decay points.
   standing_loss_per_hour: 7.58e-5
   standing_loss_reference_temperature: 34.0

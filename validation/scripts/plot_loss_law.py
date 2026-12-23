@@ -1,4 +1,4 @@
-"""Figure B.1 of the paper: the catalogue two-point standing-loss law with every
+"""Figure S2 of the paper: the catalogue two-point standing-loss law with every
 temperature-resolved loss datum (DEA catalogue decay points, Task 39 cold idle at the mean
 pit temperature of the ten models, Dronninglund 2014 window).
 Run: python scripts/plot_loss_law.py
@@ -27,7 +27,7 @@ cold_t = 10.0 + cold_qie / (PTES_1_C.volume * RHOCP)
 idle = slice(9 * HOURS_MONTH + 1, 12 * HOURS_MONTH)
 parts = {c: np.mean([p[f"{c}_kW"].loc[idle].sum() / 1e3 for p in ENSEMBLE["parts"].values()])
          for c in ("QLt", "QLs", "QLb")}
-print(f"Task 39 idle months 10-12 (Appendix B): net loss {cold.mean():.1f} MWh (range {cold.min():.1f}-{cold.max():.1f}); "
+print(f"Task 39 idle months 10-12 (Section S2): net loss {cold.mean():.1f} MWh (range {cold.min():.1f}-{cold.max():.1f}); "
       f"lid {parts['QLt']:.1f}, side {parts['QLs']:.1f}, floor {parts['QLb']:.1f} MWh; mean temperature {cold_t:.1f} degC")
 balance = measured_losses()
 losses = np.array([balance["plant_loss_MWh"], balance["dataset_loss_MWh"]])

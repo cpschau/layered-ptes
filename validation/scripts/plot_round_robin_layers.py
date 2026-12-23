@@ -6,8 +6,8 @@ fitted), driven by the stage-1 protocol and scored against the ten Task 39 model
 
 Outputs (results/round_robin/):
     layer_counts.csv   annual flows, outlet, internal-energy and profile
-                                    errors per layer count (Table C.2 of the paper)
-    outlet.{png,pdf}      outlet temperatures, L = 3/5/9/17 (Figure C.1)
+                                    errors per layer count (Table S2 of the paper)
+    outlet.{png,pdf}      outlet temperatures, L = 3/5/9/17 (Figure S3)
 
 Run: python scripts/plot_round_robin_layers.py
 """
@@ -115,7 +115,7 @@ with pd.option_context("display.width", 320, "display.max_columns", 40):
 
 # ===========================================================================
 # Outlet temperatures of the Task 39 models (range, mean) and of the layered model
-# with 3, 5, 9 and 17 layers (Figure C.1)
+# with 3, 5, 9 and 17 layers (Figure S3)
 # ===========================================================================
 OUTLET_SEL = [("L3 DEA-law", "#fdae61", "L = 3"), ("L5 DEA-law", "#1b7837", "L = 5 (this study)"),
               ("L9 DEA-law", "#2c7bb6", "L = 9"), ("L17 DEA-law", "#7b3294", "L = 17")]

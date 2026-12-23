@@ -3,7 +3,7 @@
 The system of ``config/dronninglund_2014.yaml`` (solar-thermal field, PTES with a
 booster heat pump, oil boiler, real capacities) is optimised from the measured pit
 state at the first snapshot to the measured stored energy at the last one. The
-metrics of Table 1 and Figures 3 and D.2 compare the layer volumes of the solution
+metrics of Table 1 and Figures 3 and S5 compare the layer volumes of the solution
 with the measured temperature profiles of the pit (``_validation.py``).
 """
 
@@ -181,7 +181,7 @@ def directly_usable_hours(
 
 
 def metrics(res) -> dict:
-    """Metrics on the measured window (Table 1 and the text of Section 3 and Appendix D):
+    """Metrics on the measured window (Table 1 and the text of Sections 3 and S4):
     SOC and mean-temperature errors, heat charged and discharged, cycles, directly
     usable hours, stratification index St (model; measured projected onto the layers
     and at full resolution), standing loss, measured initial and final stored energy
@@ -277,10 +277,10 @@ def metrics(res) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Figure D.2
+# Figure S5
 # ---------------------------------------------------------------------------
 def plot_monthly_profiles(res):
-    """Figure D.2: vertical temperature profiles in a 2x4 grid: the initial state, the
+    """Figure S5: vertical temperature profiles in a 2x4 grid: the initial state, the
     last hour of each month and the final state. Measured profile dashed black, its
     energy-conserving projection onto the layers dotted grey, the model as a step
     profile coloured by layer temperature. Triangles on the lower axis mark the

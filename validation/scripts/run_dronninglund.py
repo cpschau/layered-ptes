@@ -1,4 +1,4 @@
-"""Optimise Dronninglund and produce Table 1 and Figures 3 and D.2."""
+"""Optimise Dronninglund and produce Table 1 and Figures 3 and S5."""
 
 import argparse
 import json

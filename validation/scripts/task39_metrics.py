@@ -1,4 +1,4 @@
-"""Every value of the paper's Task 39 table (Table C.1), from one run.
+"""Every value of the paper's Task 39 table (Table S1), from one run.
 
 Round robin PTES-1-C, year 5, five layers (90 70 50 30 10 degC), catalogue loss
 law (7.58e-5 1/h on the energy above 34 degC), against the ten Task 39 models.
